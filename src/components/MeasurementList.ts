@@ -1,5 +1,6 @@
 import type { Measurement } from '../types/measurement.ts';
 import { formatMbps, formatMs, formatTime } from '../utils/format.ts';
+import type { HeatScale } from '../utils/heatScale.ts';
 import { qualityOf, scoreOf } from '../utils/scoring.ts';
 
 interface MeasurementListCallbacks {
@@ -11,6 +12,8 @@ interface MeasurementListState {
   measurements: Measurement[];
   highlightedId: string | null;
   bestId: string | null;
+  /** Shared with the map so a row's dot matches its point exactly. */
+  scale: HeatScale;
 }
 
 export class MeasurementList {
@@ -74,7 +77,7 @@ export class MeasurementList {
             return `
             <li>
               <button class="${classes}" type="button" data-id="${m.id}">
-                <span class="row-dot dot-${quality}" aria-hidden="true"></span>
+                <span class="row-dot dot-${quality}" style="background:${state.scale.colorOf(m)}" aria-hidden="true"></span>
                 <span class="row-index">#${numbers.get(m.id)}</span>
                 <span class="row-metric">${formatMbps(m.downloadMbps)}<i>Mbps</i></span>
                 <span class="row-metric">${

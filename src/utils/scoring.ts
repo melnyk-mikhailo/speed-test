@@ -53,8 +53,6 @@ export function qualityOf(score: number): Quality {
   return 'poor';
 }
 
-/** The highest-scoring measurement, or null when there are none. */
-export function bestMeasurement(measurements: Measurement[]): Measurement | null {
-  if (measurements.length === 0) return null;
-  return measurements.reduce((best, m) => (scoreOf(m) > scoreOf(best) ? m : best));
-}
+// Picking the best measurement lives in utils/heatScale.ts: it ranks by the
+// metrics themselves, which still separates readings whose absolute scores have
+// both saturated at 100.

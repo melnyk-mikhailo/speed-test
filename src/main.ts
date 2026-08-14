@@ -22,7 +22,7 @@ import {
 } from './services/storage.ts';
 import type { Measurement, Point, SpeedTestResult, TestPhase } from './types/measurement.ts';
 import { createId } from './utils/format.ts';
-import { bestMeasurement } from './utils/scoring.ts';
+import { buildHeatScale } from './utils/heatScale.ts';
 
 interface AppState {
   measurements: Measurement[];
@@ -206,7 +206,10 @@ async function startTest(): Promise<void> {
 }
 
 function render(): void {
-  const best = bestMeasurement(state.measurements);
+  // The scale ranks by the metrics themselves, so it picks a real winner even
+  // when several measurements saturate the absolute 0..100 score.
+  const scale = buildHeatScale(state.measurements);
+  const best = scale.best();
 
   speedCard.render({
     values: state.liveValues,
@@ -223,6 +226,7 @@ function render(): void {
     selected: state.selected,
     bestId: best?.id ?? null,
     highlightedId: state.highlightedId,
+    scale,
   });
 
   bestLocation.render(best);
@@ -231,6 +235,7 @@ function render(): void {
     measurements: state.measurements,
     highlightedId: state.highlightedId,
     bestId: best?.id ?? null,
+    scale,
   });
 }
 

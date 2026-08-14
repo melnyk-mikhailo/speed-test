@@ -1,4 +1,6 @@
 import type { Measurement, Point } from '../types/measurement.ts';
+import { formatMbps } from '../utils/format.ts';
+import { buildHeatScale, type HeatScale } from '../utils/heatScale.ts';
 import { qualityOf, scoreOf } from '../utils/scoring.ts';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -16,6 +18,8 @@ interface RoomMapState {
   selected: Point | null;
   bestId: string | null;
   highlightedId: string | null;
+  /** Colour scale for the current set. Built once per render by the caller. */
+  scale: HeatScale;
 }
 
 /**
@@ -36,11 +40,13 @@ export class RoomMap {
 
   private width = 0;
   private height = 0;
+  private readonly legend: HTMLElement;
   private lastState: RoomMapState = {
     measurements: [],
     selected: null,
     bestId: null,
     highlightedId: null,
+    scale: buildHeatScale([]),
   };
 
   constructor(callbacks: RoomMapCallbacks) {
@@ -53,7 +59,9 @@ export class RoomMap {
         <p class="hint">Tap where you are standing, then run a test.</p>
       </header>
       <div class="room-wrap"></div>
+      <div class="legend"></div>
     `;
+    this.legend = this.root.querySelector('.legend')!;
 
     this.svg = document.createElementNS(SVG_NS, 'svg');
     this.svg.setAttribute('class', 'room-svg');
@@ -142,8 +150,8 @@ export class RoomMap {
     const ordered = [...state.measurements].sort((a, b) => a.timestamp - b.timestamp);
     ordered.forEach((m, index) => {
       const score = scoreOf(m);
-      const quality = qualityOf(score);
-      const radius = MIN_R + (MAX_R - MIN_R) * (score / 100);
+      const position = state.scale.positionOf(m);
+      const radius = MIN_R + (MAX_R - MIN_R) * position;
 
       const group = document.createElementNS(SVG_NS, 'g');
       group.setAttribute('class', 'point-group');
@@ -165,7 +173,10 @@ export class RoomMap {
 
       const circle = document.createElementNS(SVG_NS, 'circle');
       circle.setAttribute('r', String(radius));
-      circle.setAttribute('class', `point point-${quality}`);
+      // The class is the absolute-quality fallback; the inline fill is the
+      // live scale and takes precedence wherever it resolves.
+      circle.setAttribute('class', `point point-${qualityOf(score)}`);
+      circle.style.fill = state.scale.colorOf(m);
       group.appendChild(circle);
 
       const label = document.createElementNS(SVG_NS, 'text');
@@ -176,7 +187,8 @@ export class RoomMap {
       group.appendChild(label);
 
       const title = document.createElementNS(SVG_NS, 'title');
-      title.textContent = `#${index + 1} - score ${score}/100`;
+      title.textContent =
+        `#${index + 1} - ${formatMbps(m.downloadMbps)} Mbps down, score ${score}/100`;
       group.appendChild(title);
 
       this.pointsGroup.appendChild(group);
@@ -191,5 +203,43 @@ export class RoomMap {
     } else {
       this.marker.setAttribute('visibility', 'hidden');
     }
+
+    this.renderLegend(state.scale);
+  }
+
+  /**
+   * The scale is only readable if its endpoints are stated. Without the actual
+   * numbers, a relative ramp makes a 2 Mbps spread look identical to a 200 Mbps
+   * one — so the measured range is always spelled out next to the gradient.
+   */
+  private renderLegend(scale: HeatScale): void {
+    if (scale.count === 0) {
+      this.legend.innerHTML = '';
+      this.legend.hidden = true;
+      return;
+    }
+    this.legend.hidden = false;
+
+    const caption =
+      scale.mode === 'relative'
+        ? `scaled to your ${scale.count} measurements — ranked by ${scale.rankedBy.join(' + ')}`
+        : scale.count < 2
+          ? 'absolute scale until there are two readings to compare'
+          : 'readings too close to rank — showing absolute quality';
+
+    this.legend.innerHTML = `
+      <div class="legend-bar" aria-hidden="true"></div>
+      <div class="legend-ends">
+        <span class="legend-end">
+          <b>${formatMbps(scale.minDownloadMbps)} Mbps</b>
+          <i>score ${scale.minScore}</i>
+        </span>
+        <span class="legend-caption">${caption}</span>
+        <span class="legend-end legend-end-max">
+          <b>${formatMbps(scale.maxDownloadMbps)} Mbps</b>
+          <i>score ${scale.maxScore}</i>
+        </span>
+      </div>
+    `;
   }
 }

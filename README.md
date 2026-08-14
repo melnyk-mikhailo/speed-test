@@ -19,7 +19,9 @@ _Screenshot placeholder — drop a capture at `docs/screenshot.png` and referenc
 - Terminal-style connection readout: public IP, network operator (ASN), Cloudflare edge
   node, HTTP protocol, plus the browser's own view of the link. Copyable in one click.
 - Interactive room map; measurements stored as normalised `0..1` coordinates so the map stays responsive.
-- Points coloured by quality (green / yellow / red) and sized by score.
+- Dynamic heat scale: point colour and size span the range you actually measured,
+  so spots are separable on a slow link and on a fast one alike. The legend states
+  the real endpoints, so a relative ramp can't mislead.
 - Weighted score: download 50%, upload 25%, ping 25%.
 - "Best location" card highlighting the winning spot on the map.
 - Measurement list, newest first; click a row to highlight its point (and vice versa).
@@ -66,6 +68,38 @@ The size used is stored on every measurement, so old readings stay interpretable
 
 Constants live at the top of [`src/services/speedTest.ts`](src/services/speedTest.ts)
 (`TEST_SIZES_MB`, `DEFAULT_DOWNLOAD_SIZE_MB`, `UPLOAD_RATIO`, `LATENCY_SAMPLES`).
+
+### Heat scale
+
+Point colour and radius come from a scale rebuilt on every render from the current
+set of measurements — not from fixed thresholds.
+
+This matters because every spot in one room shares the same uplink. A fixed scale
+fails in both directions: on a 5 Mbps LTE link every reading is "poor" and the whole
+map is red, and on a 300 Mbps link every reading saturates and the whole map is green.
+Either way the differences between spots — the only thing the map exists to show —
+disappear.
+
+So the scale ranks measurements against each other:
+
+- Each of download, upload and ping is normalised across the measured range and
+  combined with the usual 50 / 25 / 25 weights.
+- A metric that barely varied (less than `MIN_RELATIVE_SPREAD`, 3%) is dropped from
+  the ranking rather than adding noise to it. The legend names the metrics in play.
+- Upload only ranks when every measurement has one, since readings that lack it
+  aren't comparable on that axis.
+- With one measurement, or when nothing varied enough to rank, the scale falls back
+  to fixed quality thresholds and the legend says so.
+
+The gradient is built with `color-mix` over the theme's own colour tokens, so it
+follows light and dark mode; browsers without `color-mix` get a three-step ramp.
+
+The legend under the map always prints the download speed and absolute score at both
+ends of the scale. Without those numbers a relative ramp would make a 2 Mbps spread
+look exactly like a 200 Mbps one.
+
+The absolute 0-100 score in the "Best location" card is unchanged — it answers
+"is this connection any good?", while the map answers "which spot is best?".
 
 ### Connection readout
 
@@ -131,6 +165,9 @@ fork or rename the repository, update that value.
   and no room drawing, walls or furniture.
 - The heatmap is a point plot, not an interpolated surface. Interpolation can be
   added later without changing the stored data model.
+- Because the heat scale is relative, colours shift as you add measurements: a spot
+  that looked green can turn amber once you find a better one. That is the intended
+  behaviour — read the legend for the absolute numbers.
 - `localStorage` is per-browser and per-origin, so measurements do not sync
   between devices.
 
@@ -152,7 +189,8 @@ src/
 ├── types/
 │   └── measurement.ts
 ├── utils/
-│   ├── scoring.ts
+│   ├── scoring.ts           # absolute 0-100 score
+│   ├── heatScale.ts         # dynamic colour scale, relative to the measured set
 │   └── format.ts
 ├── main.ts
 └── styles.css

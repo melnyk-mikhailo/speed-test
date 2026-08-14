@@ -455,6 +455,61 @@ body {
   }
 }
 
+/* ---------- heat scale legend ---------- */
+
+.legend {
+  margin-top: 12px;
+}
+
+.legend[hidden] {
+  display: none;
+}
+
+.legend-bar {
+  height: 8px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--bad), var(--ok), var(--good));
+}
+
+.legend-ends {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.legend-end {
+  display: flex;
+  flex-direction: column;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+}
+
+.legend-end-max {
+  text-align: right;
+}
+
+.legend-end b {
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.legend-end i {
+  font-style: normal;
+  font-size: 0.68rem;
+  color: var(--text-dim);
+}
+
+.legend-caption {
+  flex: 1;
+  text-align: center;
+  align-self: center;
+  font-size: 0.72rem;
+  color: var(--text-dim);
+}
+
 /* ---------- measurement list ---------- */
 
 .measurements {
@@ -667,6 +722,17 @@ body {
 
   .size-total {
     margin-left: 0;
+  }
+
+  .legend-caption {
+    flex: 1 1 100%;
+    order: 3;
+    text-align: left;
+    margin-top: 4px;
+  }
+
+  .legend-ends {
+    flex-wrap: wrap;
   }
 
   .terminal {
