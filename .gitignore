@@ -25,4 +25,5 @@ dist-ssr
 
 # Local working files, not part of the app
 _to_delete/
+_stage/
 prompt_*.md

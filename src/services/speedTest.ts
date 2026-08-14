@@ -1,12 +1,29 @@
 import type { SpeedTestResult, TestProgress } from '../types/measurement.ts';
 import { activeEndpoint, type SpeedTestEndpoint } from './endpoint.ts';
 
-/** How many bytes to pull for the download test. Too small and latency dominates. */
-export const DOWNLOAD_SIZE_MB = 10;
-/** How many bytes to push for the upload test. Uploads are usually slower, so less data. */
-export const UPLOAD_SIZE_MB = 4;
+/** Selectable download payload sizes, in MB. Smaller = less data, noisier result. */
+export const TEST_SIZES_MB = [1, 3, 5, 10] as const;
+/** Default download payload. Large enough that latency does not dominate. */
+export const DEFAULT_DOWNLOAD_SIZE_MB = 5;
+/** Upload payload as a fraction of the download payload. Uplinks are slower. */
+export const UPLOAD_RATIO = 0.4;
 /** Latency samples. Enough to see jitter without making the test feel slow. */
 export const LATENCY_SAMPLES = 5;
+
+/** Upload payload paired with a given download size. */
+export function uploadSizeFor(downloadSizeMb: number): number {
+  return Math.max(0.25, Math.round(downloadSizeMb * UPLOAD_RATIO * 100) / 100);
+}
+
+/** Total bytes a single run transfers, for the "data per test" hint in the UI. */
+export function totalTransferMb(downloadSizeMb: number): number {
+  return Math.round((downloadSizeMb + uploadSizeFor(downloadSizeMb)) * 10) / 10;
+}
+
+/** Narrows an arbitrary number to one of the offered sizes. */
+export function isTestSize(value: unknown): value is number {
+  return typeof value === 'number' && (TEST_SIZES_MB as readonly number[]).includes(value);
+}
 
 const MB = 1_000_000;
 const REQUEST_TIMEOUT_MS = 45_000;
@@ -33,6 +50,8 @@ export interface SpeedTestOptions {
   endpoint?: SpeedTestEndpoint;
   onProgress?: ProgressFn;
   signal?: AbortSignal;
+  /** Download payload in MB. Upload is derived from it via `uploadSizeFor`. */
+  downloadSizeMb?: number;
 }
 
 function toMbps(bytes: number, seconds: number): number {
@@ -113,7 +132,7 @@ export function jitterFrom(latencies: number[]): number {
  */
 export async function measureDownload(
   endpoint: SpeedTestEndpoint,
-  sizeMb = DOWNLOAD_SIZE_MB,
+  sizeMb = DEFAULT_DOWNLOAD_SIZE_MB,
   pingMs = 0,
   signal?: AbortSignal,
 ): Promise<number> {
@@ -180,7 +199,7 @@ function randomPayload(bytes: number): Uint8Array {
  */
 export async function measureUpload(
   endpoint: SpeedTestEndpoint,
-  sizeMb = UPLOAD_SIZE_MB,
+  sizeMb = uploadSizeFor(DEFAULT_DOWNLOAD_SIZE_MB),
   pingMs = 0,
   signal?: AbortSignal,
 ): Promise<number> {
@@ -241,6 +260,7 @@ async function safeFetch(
 export async function runSpeedTest(options: SpeedTestOptions = {}): Promise<SpeedTestRunResult> {
   const endpoint = options.endpoint ?? activeEndpoint;
   const { onProgress, signal } = options;
+  const downloadSizeMb = options.downloadSizeMb ?? DEFAULT_DOWNLOAD_SIZE_MB;
   const partial: Partial<SpeedTestResult> = {};
 
   const report = (phase: TestProgress['phase'], message: string) => {
@@ -253,13 +273,13 @@ export async function runSpeedTest(options: SpeedTestOptions = {}): Promise<Spee
   partial.jitterMs = jitterFrom(latencies);
 
   report('download', 'Testing download...');
-  partial.downloadMbps = await measureDownload(endpoint, DOWNLOAD_SIZE_MB, partial.pingMs, signal);
+  partial.downloadMbps = await measureDownload(endpoint, downloadSizeMb, partial.pingMs, signal);
 
   report('upload', 'Testing upload...');
   let uploadMbps: number | undefined;
   let uploadError: string | undefined;
   try {
-    uploadMbps = await measureUpload(endpoint, UPLOAD_SIZE_MB, partial.pingMs, signal);
+    uploadMbps = await measureUpload(endpoint, uploadSizeFor(downloadSizeMb), partial.pingMs, signal);
     partial.uploadMbps = uploadMbps;
   } catch (error) {
     if (signal?.aborted) throw error;

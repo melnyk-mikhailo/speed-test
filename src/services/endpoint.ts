@@ -15,6 +15,16 @@ export interface SpeedTestEndpoint {
   uploadUrl(): string | null;
   /** Tiny (near-zero byte) URL used for round-trip latency probes. */
   latencyUrl(): string;
+  /**
+   * Optional URL returning JSON about the connection as the server sees it
+   * (public IP, ASN, edge location, HTTP protocol). Return `null` if unsupported.
+   */
+  metaUrl?(): string | null;
+  /**
+   * Optional URL returning Cloudflare-style `key=value` lines. Used as a
+   * fallback when `metaUrl` is unavailable. Return `null` if unsupported.
+   */
+  traceUrl?(): string | null;
 }
 
 /** Cache-buster so intermediate proxies and the browser cache stay out of the way. */
@@ -39,6 +49,12 @@ export const cloudflareEndpoint: SpeedTestEndpoint = {
   },
   latencyUrl() {
     return `https://speed.cloudflare.com/__down?bytes=0&n=${nonce()}`;
+  },
+  metaUrl() {
+    return `https://speed.cloudflare.com/meta?n=${nonce()}`;
+  },
+  traceUrl() {
+    return `https://speed.cloudflare.com/cdn-cgi/trace?n=${nonce()}`;
   },
 };
 

@@ -163,6 +163,69 @@ body {
   opacity: 0.85;
 }
 
+/* ---------- test size picker ---------- */
+
+.size-picker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.size-label {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--text-dim);
+}
+
+.size-options {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.size-option {
+  font: inherit;
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  padding: 6px 12px;
+  min-height: 34px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.size-option:not(:disabled):hover {
+  color: var(--text);
+}
+
+.size-option.is-selected {
+  background: var(--surface);
+  border-color: var(--border);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.size-option:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.size-total {
+  font-size: 0.75rem;
+  color: var(--text-dim);
+  font-family: var(--mono);
+  margin-left: auto;
+}
+
 /* ---------- buttons ---------- */
 
 .btn {
@@ -487,6 +550,80 @@ body {
   font-family: var(--mono);
 }
 
+/* ---------- connection terminal ---------- */
+
+.terminal-card {
+  --t-bg: #0b0f14;
+  --t-fg: #c8d3e0;
+  --t-dim: #5f6f80;
+  --t-accent: #4fd08a;
+  --t-warn: #f0a35e;
+}
+
+.terminal-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.terminal {
+  background: var(--t-bg);
+  border: 1px solid #1e2731;
+  border-radius: 10px;
+  padding: 14px 16px;
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  line-height: 1.65;
+  color: var(--t-fg);
+  /* Tall enough that a fresh readout fits without scrolling; long test logs scroll. */
+  max-height: 640px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+}
+
+.t-line {
+  white-space: pre-wrap;
+}
+
+.t-prompt {
+  color: var(--t-fg);
+  margin-top: 10px;
+}
+
+.t-line:first-child {
+  margin-top: 0;
+}
+
+.t-prompt-sign {
+  color: var(--t-accent);
+  font-weight: 600;
+  user-select: none;
+}
+
+.t-section {
+  color: var(--t-dim);
+  margin-top: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.t-ok {
+  color: var(--t-accent);
+}
+
+.t-warn {
+  color: var(--t-warn);
+}
+
+.t-plain {
+  color: var(--t-dim);
+}
+
+.t-note {
+  color: var(--t-dim);
+  font-style: italic;
+}
+
 /* ---------- responsive ---------- */
 
 @media (max-width: 720px) {
@@ -511,5 +648,30 @@ body {
 
   .row-time {
     display: none;
+  }
+
+  .size-picker {
+    gap: 8px;
+  }
+
+  .size-options {
+    flex: 1 1 100%;
+    justify-content: space-between;
+  }
+
+  .size-option {
+    flex: 1;
+    padding: 8px 4px;
+    min-height: 40px;
+  }
+
+  .size-total {
+    margin-left: 0;
+  }
+
+  .terminal {
+    font-size: 0.72rem;
+    padding: 12px;
+    max-height: 340px;
   }
 }

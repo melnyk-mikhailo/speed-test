@@ -1,17 +1,25 @@
 import './styles.css';
 
 import { BestLocation } from './components/BestLocation.ts';
+import { ConnectionTerminal } from './components/ConnectionTerminal.ts';
 import { MeasurementList } from './components/MeasurementList.ts';
 import { RoomMap } from './components/RoomMap.ts';
 import { SpeedCard } from './components/SpeedCard.ts';
+import { collectConnectionInfo } from './services/connectionInfo.ts';
 import { activeEndpoint } from './services/endpoint.ts';
 import {
-  DOWNLOAD_SIZE_MB,
-  UPLOAD_SIZE_MB,
+  DEFAULT_DOWNLOAD_SIZE_MB,
+  isTestSize,
   runSpeedTest,
   SpeedTestError,
 } from './services/speedTest.ts';
-import { clearMeasurements, loadMeasurements, saveMeasurements } from './services/storage.ts';
+import {
+  clearMeasurements,
+  loadMeasurements,
+  loadTestSize,
+  saveMeasurements,
+  saveTestSize,
+} from './services/storage.ts';
 import type { Measurement, Point, SpeedTestResult, TestPhase } from './types/measurement.ts';
 import { createId } from './utils/format.ts';
 import { bestMeasurement } from './utils/scoring.ts';
@@ -25,7 +33,10 @@ interface AppState {
   liveValues: Partial<SpeedTestResult>;
   uploadUnavailable: boolean;
   error: string | null;
+  sizeMb: number;
 }
+
+const storedSize = loadTestSize();
 
 const state: AppState = {
   measurements: loadMeasurements(),
@@ -36,9 +47,19 @@ const state: AppState = {
   liveValues: {},
   uploadUnavailable: false,
   error: null,
+  sizeMb: isTestSize(storedSize) ? storedSize : DEFAULT_DOWNLOAD_SIZE_MB,
 };
 
-const speedCard = new SpeedCard({ onStart: () => void startTest() });
+const speedCard = new SpeedCard({
+  onStart: () => void startTest(),
+  onSizeChange: (sizeMb) => {
+    if (isRunning() || !isTestSize(sizeMb)) return;
+    state.sizeMb = sizeMb;
+    saveTestSize(sizeMb);
+    render();
+  },
+});
+
 const roomMap = new RoomMap({
   onSelect: (point) => {
     if (isRunning()) return;
@@ -55,7 +76,9 @@ const roomMap = new RoomMap({
   },
   onPointClick: (id) => highlight(id),
 });
+
 const bestLocation = new BestLocation();
+
 const measurementList = new MeasurementList({
   onSelect: (id) => highlight(id),
   onClearAll: () => {
@@ -67,12 +90,20 @@ const measurementList = new MeasurementList({
     state.measurements = [];
     state.highlightedId = null;
     clearMeasurements();
+    terminal.clearLog();
     render();
   },
 });
 
+const terminal = new ConnectionTerminal({ onRefresh: () => void refreshConnectionInfo() });
+
 function isRunning(): boolean {
   return state.phase === 'latency' || state.phase === 'download' || state.phase === 'upload';
+}
+
+async function refreshConnectionInfo(): Promise<void> {
+  terminal.setLoading();
+  terminal.render(await collectConnectionInfo());
 }
 
 function highlight(id: string): void {
@@ -102,6 +133,8 @@ async function startTest(): Promise<void> {
     return;
   }
 
+  const sizeMb = state.sizeMb;
+
   state.error = null;
   state.liveValues = {};
   state.uploadUnavailable = false;
@@ -112,6 +145,7 @@ async function startTest(): Promise<void> {
 
   try {
     const result = await runSpeedTest({
+      downloadSizeMb: sizeMb,
       onProgress: ({ phase, message, partial }) => {
         state.phase = phase;
         state.statusMessage = message;
@@ -129,6 +163,7 @@ async function startTest(): Promise<void> {
       pingMs: result.pingMs,
       jitterMs: result.jitterMs,
       timestamp: Date.now(),
+      downloadSizeMb: sizeMb,
     };
 
     state.measurements = [...state.measurements, measurement];
@@ -145,6 +180,15 @@ async function startTest(): Promise<void> {
       : 'Test complete';
     state.selected = null;
 
+    terminal.logTest({
+      index: state.measurements.length,
+      downloadMbps: result.downloadMbps,
+      ...(result.uploadMbps !== undefined ? { uploadMbps: result.uploadMbps } : {}),
+      pingMs: result.pingMs,
+      jitterMs: result.jitterMs,
+      downloadSizeMb: sizeMb,
+    });
+
     if (!saveMeasurements(state.measurements)) {
       state.error = 'Measurement recorded, but it could not be saved to local storage.';
     }
@@ -155,6 +199,7 @@ async function startTest(): Promise<void> {
       error instanceof SpeedTestError
         ? error.message
         : 'The speed-test endpoint is unavailable. Check your connection and try again.';
+    terminal.logError(state.error);
   }
 
   render();
@@ -170,6 +215,7 @@ function render(): void {
     uploadUnavailable: state.uploadUnavailable,
     canStart: state.selected !== null,
     error: state.error,
+    sizeMb: state.sizeMb,
   });
 
   roomMap.render({
@@ -205,13 +251,18 @@ function mount(): void {
 
   const footer = document.createElement('footer');
   footer.className = 'app-footer';
-  footer.innerHTML = `
-    <span>Endpoint: <code>${activeEndpoint.name}</code></span>
-    <span>${DOWNLOAD_SIZE_MB} MB down / ${UPLOAD_SIZE_MB} MB up per test</span>
-  `;
+  footer.innerHTML = `<span>Endpoint: <code>${activeEndpoint.name}</code></span>`;
 
-  app.append(header, top, roomMap.element, measurementList.element, footer);
+  app.append(
+    header,
+    top,
+    roomMap.element,
+    measurementList.element,
+    terminal.element,
+    footer,
+  );
   render();
+  void refreshConnectionInfo();
 }
 
 mount();

@@ -14,6 +14,10 @@ _Screenshot placeholder — drop a capture at `docs/screenshot.png` and referenc
 ## Features
 
 - Real HTTP speed test — download, upload, ping and jitter. No simulated numbers.
+- Selectable payload size — 1 / 3 / 5 / 10 MB — so a slow or metered link is not forced
+  to move 10 MB per reading. The choice is remembered and stored with each measurement.
+- Terminal-style connection readout: public IP, network operator (ASN), Cloudflare edge
+  node, HTTP protocol, plus the browser's own view of the link. Copyable in one click.
 - Interactive room map; measurements stored as normalised `0..1` coordinates so the map stays responsive.
 - Points coloured by quality (green / yellow / red) and sized by score.
 - Weighted score: download 50%, upload 25%, ping 25%.
@@ -40,11 +44,42 @@ number of incompressible bytes, and accepts POST uploads.
 | --- | --- |
 | Ping | 5 round trips to a zero-byte endpoint after one warm-up request; reported as the mean |
 | Jitter | Mean absolute difference between consecutive ping samples |
-| Download | 10 MB pulled via a streaming reader; the clock starts at the first received chunk, so connection setup is excluded |
-| Upload | 4 MB of `crypto.getRandomValues()` data POSTed; elapsed time minus one round trip |
+| Download | The selected payload pulled via a streaming reader; the clock starts at the first received chunk, so connection setup is excluded |
+| Upload | 40% of the download size, filled with `crypto.getRandomValues()` and POSTed; elapsed time minus one round trip |
 
-Sizes live at the top of [`src/services/speedTest.ts`](src/services/speedTest.ts)
-(`DOWNLOAD_SIZE_MB`, `UPLOAD_SIZE_MB`, `LATENCY_SAMPLES`).
+### Test size
+
+The **Test size** control picks the download payload; upload is always 40% of it,
+so one switch controls the whole data budget:
+
+| Test size | Upload | Total per run |
+| --- | --- | --- |
+| 1 MB | 0.4 MB | ~1.4 MB |
+| 3 MB | 1.2 MB | ~4.2 MB |
+| 5 MB (default) | 2 MB | ~7 MB |
+| 10 MB | 4 MB | ~14 MB |
+
+Smaller payloads mean less data but a noisier reading, because latency and browser
+overhead make up a larger share of the elapsed time. On a fast link prefer 10 MB;
+on a slow or metered one, 1 MB is enough to rank positions against each other.
+The size used is stored on every measurement, so old readings stay interpretable.
+
+Constants live at the top of [`src/services/speedTest.ts`](src/services/speedTest.ts)
+(`TEST_SIZES_MB`, `DEFAULT_DOWNLOAD_SIZE_MB`, `UPLOAD_RATIO`, `LATENCY_SAMPLES`).
+
+### Connection readout
+
+The terminal panel at the bottom of the page shows what both ends can see:
+
+- **Server-side**, from the endpoint's `/meta` (falling back to `/cdn-cgi/trace`):
+  public IP, ASN and operator, geo-IP location, Cloudflare edge node, HTTP protocol, TLS version.
+- **Client-side**, from the browser: user agent, platform, languages, CPU threads,
+  device memory, screen and viewport, timezone, and the Network Information API's
+  link type / downlink / RTT / data-saver flag where supported.
+
+Browser-reported link figures are the browser's own coarse estimate, not a measurement —
+they are labelled as such. If the endpoint is unreachable the panel says so and still
+shows everything the browser knows locally.
 
 To use a different provider or your own server, write another object satisfying
 `SpeedTestEndpoint` and export it as `activeEndpoint`. Nothing else changes.
@@ -88,7 +123,10 @@ fork or rename the repository, update that value.
 - Throughput is capped by whatever is slowest in the path: the LTE link, the
   Wi-Fi hop between your phone and the router, the endpoint, or the browser itself.
   Compare positions against each other rather than against your plan's headline speed.
-- Each run transfers roughly 14 MB. On a metered plan, that adds up.
+- Each run transfers between ~1.4 MB and ~14 MB depending on the selected test size.
+  On a metered plan, that adds up — drop to 1 MB if data is scarce.
+- Geo-IP location and the reported network operator describe the exit point of your
+  traffic, which on a mobile network is often a different city from where you are.
 - Positions are chosen by hand. There is no GPS or automatic indoor positioning,
   and no room drawing, walls or furniture.
 - The heatmap is a point plot, not an interpolated surface. Interpolation can be
@@ -101,13 +139,15 @@ fork or rename the repository, update that value.
 ```text
 src/
 ├── components/
-│   ├── SpeedCard.ts         # metrics + start button
-│   ├── RoomMap.ts           # interactive SVG map
-│   ├── MeasurementList.ts   # results table
-│   └── BestLocation.ts      # winning position
+│   ├── SpeedCard.ts           # metrics, test size picker, start button
+│   ├── RoomMap.ts             # interactive SVG map
+│   ├── MeasurementList.ts     # results table
+│   ├── BestLocation.ts        # winning position
+│   └── ConnectionTerminal.ts  # terminal-style connection readout
 ├── services/
 │   ├── endpoint.ts          # endpoint adapter (all URLs live here)
 │   ├── speedTest.ts         # download / upload / latency measurement
+│   ├── connectionInfo.ts    # server- and client-side connection metadata
 │   └── storage.ts           # localStorage persistence
 ├── types/
 │   └── measurement.ts

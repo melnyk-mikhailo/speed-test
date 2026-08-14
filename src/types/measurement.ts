@@ -11,6 +11,8 @@ export interface Measurement {
   pingMs: number;
   jitterMs?: number;
   timestamp: number;
+  /** Download payload size used for this run, in MB. Absent on older records. */
+  downloadSizeMb?: number;
 }
 
 /** Raw output of a single speed test run, before it is bound to a position. */

@@ -1,6 +1,7 @@
 import type { Measurement } from '../types/measurement.ts';
 
 const STORAGE_KEY = 'speed-room-mapper.measurements.v1';
+const SIZE_KEY = 'speed-room-mapper.testSizeMb.v1';
 
 function isMeasurement(value: unknown): value is Measurement {
   if (typeof value !== 'object' || value === null) return false;
@@ -41,6 +42,26 @@ export function saveMeasurements(measurements: Measurement[]): boolean {
 export function clearMeasurements(): void {
   try {
     localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    /* nothing we can do */
+  }
+}
+
+/** Reads the saved test size, or null when nothing valid is stored. */
+export function loadTestSize(): number | null {
+  try {
+    const raw = localStorage.getItem(SIZE_KEY);
+    if (!raw) return null;
+    const value = Number(raw);
+    return Number.isFinite(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveTestSize(sizeMb: number): void {
+  try {
+    localStorage.setItem(SIZE_KEY, String(sizeMb));
   } catch {
     /* nothing we can do */
   }
