@@ -70,7 +70,12 @@ npm run preview   # serve the production build locally
 Pushing to `main` triggers [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml),
 which builds the project and publishes `dist/` to GitHub Pages.
 
-One-time setup: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+**One-time setup, required before the first run can succeed:**
+**Settings → Pages → Build and deployment → Source: GitHub Actions.**
+Until Pages is enabled this way, the deploy job fails with `Not Found` from the
+Pages API. Enabling it cannot be automated from the workflow — `GITHUB_TOKEN`
+lacks the permission, and `configure-pages`' `enablement` input needs a personal
+access token.
 
 `vite.config.ts` sets `base: '/speed-test/'` to match the repository name. If you
 fork or rename the repository, update that value.
